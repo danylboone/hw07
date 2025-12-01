@@ -1,0 +1,1 @@
+This repository contains my HW07 tasks, including the files potential.py, harmonic.py, bicycle.py, assignment7.tex and assignment7.pdf.
