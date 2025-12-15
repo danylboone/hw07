@@ -1,0 +1,188 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{placeins}
+
+\title{HW07}
+\author{Dan Holland}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+% =========================
+% Task 1
+% =========================
+\section{Numerical Differentiation}
+
+\subsection{Summary}
+Numerical differentiation means estimating a derivative from nearby function values. The most common approach is finite differences: comparing values a small step~$h$ apart to approximate the slope. We use forward and backward differences at the ends of a dataset (use the next or previous point), and a central difference in the middle (uses one point on each side). Central is usually the default because it’s more accurate for the same step size. Picking~$h$ is a balance; too large, and the approximation is crude; too small, and roundoff or data noise dominate because we’re subtracting nearly equal numbers. We can use higher-order stencils at boundaries, for more accuracy, that combine more neighboring points to cancel leading errors, and when the grid isn’t evenly spaced, we use index-based versions that work with the actual point locations.
+
+Besides finite differences, there's some other common approaches. Richardson extrapolation combines results from two step sizes to lift accuracy without changing the core formula. If the data are noisy, smooth first (with a Savitzky--Golay filter) or choose a slightly larger $h$ to avoid amplifying noise. For special cases, complex-step differentiation is effective when we can evaluate the function at complex inputs (great for code, not for raw measurements), and spectral (FFT) differentiation is accurate and useful for smooth, periodic signals on uniform grids.
+
+\begin{itemize}[leftmargin=*]
+  \item Interior points: use central differences; boundaries: one-sided.
+  \item Test a few step sizes $h$; pick where results stabilize.
+  \item Need more accuracy? Use higher-order stencils or Richardson.
+  \item Noisy data? Smooth first (e.g., Savitzky--Golay) or use a slightly larger $h$.
+\end{itemize}
+
+\subsection{Derivations from the Taylor expansion}
+
+\subsubsection{Taylor setup}
+For a smooth function $f$ and small step $h$ (about $x$):
+\begin{align*}
+f(x+h) &= f(x) + h f'(x) + \frac{h^2}{2} f''(x) + \frac{h^3}{6} f^{(3)}(x) + O(h^4),\\
+f(x-h) &= f(x) - h f'(x) + \frac{h^2}{2} f''(x) - \frac{h^3}{6} f^{(3)}(x) + O(h^4).
+\end{align*}
+
+\subsubsection{Central difference (second order)}
+Subtract the two series:
+\[
+f(x+h)-f(x-h)=2h\,f'(x) + \frac{2h^3}{6} f^{(3)}(x) + O(h^5).
+\]
+Solve for $f'(x)$:
+\[\,f'(x) \;=\; \frac{f(x+h)-f(x-h)}{2h}
+\;-\; \frac{h^2}{6}\,f^{(3)}(x) \;+\; O(h^4)\,.
+\]
+Dropping the higher-order term gives the standard central difference:
+\[\,f'(x)\;\approx\;\frac{f(x+h)-f(x-h)}{2h}\,
+\]
+
+\subsubsection{Third-order forward (one-sided) scheme}
+Near a left boundary we may only have $x,\,x+h,\,x+2h,\,x+3h$.
+\[
+f'(x) \;\approx\; \frac{a_0 f(x) + a_1 f(x+h) + a_2 f(x+2h) + a_3 f(x+3h)}{h}.
+\]
+Insert Taylor expansions of $f(x+mh)$ around $x$ (keep terms through $h^3$) and match coefficients so the constant, $f''$, and $f^{(3)}$ terms cancel while the $f'$ term equals $1$. So
+\[
+a_0 = -\frac{11}{6},\qquad a_1 = 3,\qquad a_2 = -\frac{3}{2},\qquad a_3 = \frac{1}{3}.
+\]
+\[\;
+f'(x)\;\approx\;\frac{-\tfrac{11}{6}f(x)+3f(x+h)-\tfrac{3}{2}f(x+2h)+\tfrac{1}{3}f(x+3h)}{h}
+\;\]
+\[\;=\;\frac{-11f(x)+18f(x+h)-9f(x+2h)+2f(x+3h)}{6h}\;
+\]
+
+% =========================
+% Task 2
+% =========================
+\section{Electric Potential of Many Charges}
+
+\subsection{Method}
+We used the provided \texttt{creategrid.qgrid(N)} function with \(N=50\) to generate random point charges and coordinates in the domain
+\(x\in[-10,10]\)~m, \(y\in[-20,20]\)~m. The potential at each grid point is the sum of the individual point-charge contributions,
+\(V=\sum_i k\,q_i/r_i\), with \(k=1/(4\pi\varepsilon_0)\). To avoid the singularity on top of a charge, distances smaller than
+\(r_{\min}=0.01\)~m are clamped to \(r_{\min}\). We computed the field by finite differences,
+\(\vec E=-\nabla V\), using central differences in the interior and one-sided differences at the domain boundaries. For the larger
+domain we used a grid step of \(\Delta x=\Delta y=0.5\)~m and plotted a downsampled set of field vectors for readability.
+
+\paragraph{Implementation:}
+\begin{itemize}[leftmargin=*]
+  \item Domain and spacing: \(x\in[-10,10]\)~m, \(y\in[-20,20]\)~m, step \(0.5\)~m.
+  \item Singularity handling: clamp \(r<r_{\min}\) to \(r_{\min}=0.01\)~m.
+  \item Differencing: central in the interior; forward/backward at edges.
+  \item Visualization: filled contours for \(V\) and a quiver overlay for \(\vec E\) (every 15th point).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\linewidth]{potential.png}
+  \caption{Electric potential \(V(x,y)\) for \(N=50\) random point charges on the specified domain.}
+  \label{fig:potential}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.5\linewidth]{efield.png}
+  \caption{Electric Field and Potential for the above conditions.}
+  \label{fig:efield}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Results}
+Figure~\ref{fig:potential} shows the electric potential of the 50-charge distribution. Figure~\ref{fig:efield}
+overlays the electric field arrows on the same potential background, more challenging to plot with 50 random point charges. Because \(V\propto 1/r\), the color scale is symmetric and capped to keep the plot informative near strong sources.
+
+% =========================
+% Task 3
+% =========================
+\section{Harmonic Oscillator}
+
+\subsection{Method}
+We solved the damped oscillator in first‐order form,
+\[
+\frac{dy}{dt}=V,\qquad \frac{dV}{dt}=-C\,V-\frac{k}{m}\,y,
+\]
+with \(m=2\), \(k=3\), initial conditions \(y(0)=2\), \(V(0)=0\), and Euler time step \(\Delta t=0.01\) from \(t=0\) to \(20\) s. We run four values of the damping parameter \(C\):
+\begin{itemize}
+  \item No damping: \(C=0\).
+  \item Critical: \(C=\sqrt{4k/m}=\sqrt{6}\approx2.45\).
+  \item Underdamped: \(C=1.5<\sqrt{6}\).
+  \item Overdamped: \(C=5.0>\sqrt{6}\).
+\end{itemize}
+(Plots saved as \texttt{harmonic1.png}–\texttt{harmonic4.png}.)
+
+\subsection{Results}
+\begin{figure}[htbp]\centering
+  \includegraphics[width=0.85\linewidth]{harmonic1.png}
+  \caption{No damping (\(C=0\)): sustained sinusoidal oscillation at natural frequency.}
+  \label{fig:harm1}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=0.85\linewidth]{harmonic2.png}
+  \caption{Critical damping (\(C\approx2.45\)): fastest return to equilibrium without oscillation.}
+  \label{fig:harm2}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=0.85\linewidth]{harmonic3.png}
+  \caption{Underdamped (\(C=1.5\)): decaying oscillations (envelope set by damping).}
+  \label{fig:harm3}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=0.85\linewidth]{harmonic4.png}
+  \caption{Overdamped (\(C=5.0\)): slow monotonic decay to equilibrium, no overshoot.}
+  \label{fig:harm4}
+\end{figure}
+
+\FloatBarrier
+
+% =========================
+% Task 4
+% =========================
+\section{Cycling Without Drag}
+
+\subsection{Method}
+We solved the no–drag cyclist equation
+\[
+\frac{dv}{dt}=\frac{P}{m\,v},
+\]
+with \(v(0)=4\,\mathrm{m/s}\), \(m=70\,\mathrm{kg}\), \(P=400\,\mathrm{W}\), \(\Delta t=0.1\,\mathrm{s}\), on \(t\in[0,200]\,\mathrm{s}\) using the forward Euler update
+\(v_{n+1}=v_n+\tfrac{P}{m\,v_n}\Delta t\).
+\paragraph{Implementation:}
+\begin{itemize}[leftmargin=*]
+  \item Time array includes both endpoints (\(t=0\) to \(200\) s).
+  \item A tiny floor on \(v\) can be used to avoid division by zero near start-up.
+  \item For reference, the analytic solution is \(v(t)=\sqrt{v_0^2+\tfrac{2P}{m}t}\).
+\end{itemize}
+
+\subsection{Result}
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.8\linewidth]{bicycle.png}
+  \caption{Cyclist speed \(v(t)\) with \(m=70\,\mathrm{kg}\), \(P=400\,\mathrm{W}\), \(v_0=4\,\mathrm{m/s}\).
+  The speed grows like \(\sqrt{t}\) with no drag; at \(t=200\,\mathrm{s}\), \(v\approx 48\,\mathrm{m/s}\), matching the prediction.}
+  \label{fig:bicycle}
+\end{figure}
+
+\end{document}
